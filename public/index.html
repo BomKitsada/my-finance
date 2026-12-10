@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>บันทึกการเงินของ [ Bom ]</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <!-- Ambient Liquid Background -->
+  <div class="ambient-bg">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
+
+  <div class="app-shell">
+    <!-- Header -->
+    <header class="glass-panel header-bar">
+      <div class="brand">
+        <div class="brand-icon">💎</div>
+        <div>
+          <h1>บันทึกการเงิน</h1>
+          <p class="subtitle">Personal Finance • Dashboard</p>
+        </div>
+      </div>
+      <div class="header-actions" style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+        <span class="pill-badge" id="liveClockBadge">กำลังโหลด...</span>
+        <span class="pill-badge" id="txCountBadge">0 รายการ</span>
+        <div id="userProfileArea" class="hidden" style="display: flex; align-items: center; gap: 8px;">
+          <span class="pill-badge" id="userNameBadge" style="background: rgba(59, 130, 246, 0.25); border-color: rgba(96, 165, 250, 0.4); color: #60a5fa;">👤 ...</span>
+          <button type="button" class="glass-btn-sm" id="btnLogout" style="background: rgba(239, 68, 68, 0.25); border-color: rgba(239, 68, 68, 0.4); color: #fb7185;">ออกจากระบบ</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Summary Cards -->
+    <section class="summary-grid">
+      <div class="glass-panel stat-card balance-card">
+        <div class="stat-label">ยอดเงินคงเหลือสุทธิ</div>
+        <div class="stat-value" id="totalBalance">฿0.00</div>
+        <div class="stat-sub">อัปเดตล่าสุดแบบเรียลไทม์</div>
+      </div>
+      <div class="glass-panel stat-card income-card">
+        <div class="stat-label">รายรับทั้งหมด</div>
+        <div class="stat-value positive" id="totalIncome">+฿0.00</div>
+        <div class="stat-sub">รายได้รวมทุกหมวดหมู่</div>
+      </div>
+      <div class="glass-panel stat-card expense-card">
+        <div class="stat-label">รายจ่ายทั้งหมด</div>
+        <div class="stat-value negative" id="totalExpense">-฿0.00</div>
+        <div class="stat-sub">ค่าใช้จ่ายรวมทุกหมวดหมู่</div>
+      </div>
+    </section>
+
+    <!-- Main Content Grid -->
+    <main class="main-grid">
+      <!-- Left Column: Add Transaction Form -->
+      <section class="glass-panel form-panel">
+        <h2 class="section-title">บันทึกรายการใหม่</h2>
+
+        <!-- iOS Segmented Control -->
+        <div class="segmented-control" id="typeToggle">
+          <button type="button" class="seg-btn active" data-type="expense">รายจ่าย</button>
+          <button type="button" class="seg-btn" data-type="income">รายรับ</button>
+        </div>
+
+        <form id="txForm" class="tx-form">
+          <div class="form-group">
+            <label for="txTitle">ชื่อรายการ (ไม่ใส่ก็ได้ จะใช้ชื่อหมวดหมู่แทน)</label>
+            <input type="text" id="txTitle" placeholder="ไม่ระบุ (ใช้ชื่อหมวดหมู่แทน)" />
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="txAmount">จำนวนเงิน (บาท)</label>
+              <input type="number" id="txAmount" step="0.01" min="0.01" placeholder="0.00" required />
+            </div>
+            <div class="form-group">
+              <label for="txDate">วันที่</label>
+              <input type="date" id="txDate" required />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>หมวดหมู่ (กดเลือกได้เลย)</label>
+            <div class="category-chips" id="categoryChips">
+              <button type="button" class="cat-chip active" data-cat="อาหาร & เครื่องดื่ม">🍔 อาหาร & เครื่องดื่ม</button>
+              <button type="button" class="cat-chip" data-cat="กาแฟ & ของหวาน">☕ กาแฟ & ของหวาน</button>
+              <button type="button" class="cat-chip" data-cat="เดินทาง & น้ำมัน">🚆 เดินทาง & น้ำมัน</button>
+              <button type="button" class="cat-chip" data-cat="ที่พัก & ค่าเช่า">🏠 ที่พัก & ค่าเช่า</button>
+              <button type="button" class="cat-chip" data-cat="ค่าน้ำ/ไฟ/เน็ต">💡 ค่าน้ำ/ไฟ/เน็ต</button>
+              <button type="button" class="cat-chip" data-cat="ช้อปปิ้ง & เสื้อผ้า">🛍️ ช้อปปิ้ง & เสื้อผ้า</button>
+              <button type="button" class="cat-chip" data-cat="สุขภาพ & ยา">💊 สุขภาพ & ยา</button>
+              <button type="button" class="cat-chip" data-cat="บันเทิง & ท่องเที่ยว">🎬 บันเทิง & ท่องเที่ยว</button>
+              <button type="button" class="cat-chip" data-cat="การศึกษา & หนังสือ">📚 การศึกษา</button>
+              <button type="button" class="cat-chip" data-cat="ของขวัญ & ทำบุญ">🎁 ของขวัญ & ทำบุญ</button>
+              <button type="button" class="cat-chip" data-cat="สัตว์เลี้ยง">🐾 สัตว์เลี้ยง</button>
+              <button type="button" class="cat-chip" data-cat="ครอบครัว">👨‍👩‍👧 ครอบครัว</button>
+              <button type="button" class="cat-chip" data-cat="ผ่อนชำระ & หนี้สิน">💳 ผ่อนชำระ & หนี้สิน</button>
+              <button type="button" class="cat-chip" data-cat="เงินเดือน">💼 เงินเดือน</button>
+              <button type="button" class="cat-chip" data-cat="รายได้เสริม & ฟรีแลนซ์">💸 รายได้เสริม</button>
+              <button type="button" class="cat-chip" data-cat="ลงทุน & ปันผล">📈 ลงทุน & ปันผล</button>
+              <button type="button" class="cat-chip" data-cat="อื่นๆ">✨ อื่นๆ</button>
+            </div>
+            <input type="hidden" id="txCategory" value="อาหาร & เครื่องดื่ม" />
+          </div>
+
+          <div class="form-group">
+            <label for="txNote">หมายเหตุ (ไม่บังคับ)</label>
+            <input type="text" id="txNote" placeholder="รายละเอียดเพิ่มเติม..." />
+          </div>
+
+          <!-- Clipboard Paste & Image Upload Zone -->
+          <div class="form-group">
+            <label>แนบรูปสลิป / ใบเสร็จ</label>
+            <div class="paste-zone" id="pasteZone" tabindex="0">
+              <div class="paste-placeholder" id="pastePlaceholder">
+                <div class="paste-icon">📋</div>
+                <p class="paste-title">กด <strong>Ctrl + V</strong> เพื่อวางรูปที่ Copy มาได้เลย</p>
+                <p class="paste-sub">หรือลากไฟล์มาวาง / คลิกเพื่อเลือกรูป</p>
+                <div class="paste-actions">
+                  <button type="button" class="glass-btn-sm" id="btnPasteClipboard">📋 วางรูปจากคลิปบอร์ด (Paste)</button>
+                  <button type="button" class="glass-btn-sm" id="btnPickFile">📁 เลือกไฟล์</button>
+                </div>
+              </div>
+              <div class="paste-preview hidden" id="pastePreview">
+                <img id="previewImg" src="" alt="Preview" />
+                <button type="button" class="remove-img-btn" id="btnRemoveImg" title="ลบรูป">✕</button>
+              </div>
+              <input type="file" id="fileInput" accept="image/*" hidden />
+            </div>
+          </div>
+
+          <button type="submit" class="submit-btn" id="submitBtn">บันทึกรายการ</button>
+        </form>
+      </section>
+
+      <!-- Right Column: Charts + Transactions -->
+      <div class="right-column">
+        <!-- Charts Row -->
+        <section class="charts-grid">
+          <div class="glass-panel chart-card">
+            <h3 class="chart-title">สัดส่วนรายจ่ายตามหมวดหมู่</h3>
+            <div class="chart-wrap">
+              <canvas id="categoryChart"></canvas>
+            </div>
+          </div>
+          <div class="glass-panel chart-card">
+            <h3 class="chart-title">เปรียบเทียบ รายรับ vs รายจ่าย</h3>
+            <div class="chart-wrap">
+              <canvas id="flowChart"></canvas>
+            </div>
+          </div>
+        </section>
+
+        <!-- Transaction History -->
+        <section class="glass-panel history-panel">
+          <div class="history-header">
+            <h2 class="section-title">ประวัติรายการล่าสุด</h2>
+            <div class="filter-controls">
+              <select id="filterCategory" class="filter-select" title="กรองตามหมวดหมู่">
+                <option value="all">ทุกหมวดหมู่</option>
+                <option value="อาหาร & เครื่องดื่ม">🍔 อาหาร & เครื่องดื่ม</option>
+                <option value="กาแฟ & ของหวาน">☕ กาแฟ & ของหวาน</option>
+                <option value="เดินทาง & น้ำมัน">🚆 เดินทาง & น้ำมัน</option>
+                <option value="ที่พัก & ค่าเช่า">🏠 ที่พัก & ค่าเช่า</option>
+                <option value="ค่าน้ำ/ไฟ/เน็ต">💡 ค่าน้ำ/ไฟ/เน็ต</option>
+                <option value="ช้อปปิ้ง & เสื้อผ้า">🛍️ ช้อปปิ้ง & เสื้อผ้า</option>
+                <option value="สุขภาพ & ยา">💊 สุขภาพ & ยา</option>
+                <option value="บันเทิง & ท่องเที่ยว">🎬 บันเทิง & ท่องเที่ยว</option>
+                <option value="การศึกษา & หนังสือ">📚 การศึกษา</option>
+                <option value="ของขวัญ & ทำบุญ">🎁 ของขวัญ & ทำบุญ</option>
+                <option value="สัตว์เลี้ยง">🐾 สัตว์เลี้ยง</option>
+                <option value="ครอบครัว">👨‍👩‍👧 ครอบครัว</option>
+                <option value="ผ่อนชำระ & หนี้สิน">💳 ผ่อนชำระ & หนี้สิน</option>
+                <option value="เงินเดือน">💼 เงินเดือน</option>
+                <option value="รายได้เสริม & ฟรีแลนซ์">💸 รายได้เสริม</option>
+                <option value="ลงทุน & ปันผล">📈 ลงทุน & ปันผล</option>
+                <option value="อื่นๆ">✨ อื่นๆ</option>
+              </select>
+              <div class="filter-pills" id="filterPills">
+                <button type="button" class="filter-pill active" data-filter="all">ทั้งหมด</button>
+                <button type="button" class="filter-pill" data-filter="income">รายรับ</button>
+                <button type="button" class="filter-pill" data-filter="expense">รายจ่าย</button>
+              </div>
+            </div>
+          </div>
+          <div class="export-bar">
+            <span class="export-label">📊 ส่งออกข้อมูล:</span>
+            <input type="date" id="exportStartDate" class="export-date" title="วันเริ่ม" />
+            <span class="export-sep">ถึง</span>
+            <input type="date" id="exportEndDate" class="export-date" title="วันสิ้นสุด" />
+            <button type="button" class="export-btn" id="btnExportXlsx">📥 Export .xlsx</button>
+            <button type="button" class="export-btn" id="btnExportPng" style="background: rgba(16, 185, 129, 0.25); border-color: rgba(52, 211, 153, 0.4); color: #34d399;">📷 Export .png (Full Page)</button>
+          </div>
+          <div class="export-bar" style="background: rgba(255,255,255,0.04);">
+            <span class="export-label">🛡️ สำรอง & กู้คืน (โฟลเดอร์ backup):</span>
+            <button type="button" class="glass-btn-sm" id="btnServerBackup" title="สำรองข้อมูลเก็บบนเซิร์ฟเวอร์ทันที">☁️ สำรองข้อมูล</button>
+            <button type="button" class="glass-btn-sm" id="btnExportJson" title="ดาวน์โหลดไฟล์ JSON เก็บไว้ที่เครื่อง">📤 ดาวน์โหลด JSON</button>
+            <button type="button" class="glass-btn-sm" id="btnImportJson" title="นำเข้าข้อมูลจากไฟล์ JSON">📥 นำเข้าข้อมูล</button>
+            <input type="file" id="importFileInput" accept=".json" hidden />
+          </div>
+          <div class="tx-list" id="txList">
+            <!-- Rendered by app.js -->
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <footer class="app-footer">
+      By Kitsada Prarato © 2026 Personal Finance System. All rights reserved.
+    </footer>
+  </div>
+
+  <!-- Transaction Detail Preview Modal -->
+  <div class="modal-backdrop hidden" id="detailModal">
+    <div class="glass-panel detail-modal-card">
+      <button type="button" class="modal-close" id="closeDetailModal">✕</button>
+      <div id="detailContent"></div>
+    </div>
+  </div>
+
+  <!-- Edit Transaction Modal -->
+  <div class="modal-backdrop hidden" id="editModal">
+    <div class="glass-panel edit-modal-card">
+      <button type="button" class="modal-close" id="closeEditModal">✕</button>
+      <h2 class="section-title">แก้ไขรายการ</h2>
+      <form id="editForm" class="tx-form">
+        <input type="hidden" id="editId" />
+        <div class="form-row">
+          <div class="form-group">
+            <label for="editType">ประเภท</label>
+            <select id="editType">
+              <option value="expense">รายจ่าย</option>
+              <option value="income">รายรับ</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="editDate">วันที่</label>
+            <input type="date" id="editDate" required />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="editTitle">ชื่อรายการ</label>
+            <input type="text" id="editTitle" placeholder="ไม่ระบุ (ใช้ชื่อหมวดหมู่แทน)" />
+          </div>
+          <div class="form-group">
+            <label for="editAmount">จำนวนเงิน (บาท)</label>
+            <input type="number" id="editAmount" step="0.01" min="0.01" required />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="editCategory">หมวดหมู่</label>
+          <select id="editCategory">
+            <option value="อาหาร & เครื่องดื่ม">🍔 อาหาร & เครื่องดื่ม</option>
+            <option value="กาแฟ & ของหวาน">☕ กาแฟ & ของหวาน</option>
+            <option value="เดินทาง & น้ำมัน">🚆 เดินทาง & น้ำมัน</option>
+            <option value="ที่พัก & ค่าเช่า">🏠 ที่พัก & ค่าเช่า</option>
+            <option value="ค่าน้ำ/ไฟ/เน็ต">💡 ค่าน้ำ/ไฟ/เน็ต</option>
+            <option value="ช้อปปิ้ง & เสื้อผ้า">🛍️ ช้อปปิ้ง & เสื้อผ้า</option>
+            <option value="สุขภาพ & ยา">💊 สุขภาพ & ยา</option>
+            <option value="บันเทิง & ท่องเที่ยว">🎬 บันเทิง & ท่องเที่ยว</option>
+            <option value="การศึกษา & หนังสือ">📚 การศึกษา</option>
+            <option value="ของขวัญ & ทำบุญ">🎁 ของขวัญ & ทำบุญ</option>
+            <option value="สัตว์เลี้ยง">🐾 สัตว์เลี้ยง</option>
+            <option value="ครอบครัว">👨‍👩‍👧 ครอบครัว</option>
+            <option value="ผ่อนชำระ & หนี้สิน">💳 ผ่อนชำระ & หนี้สิน</option>
+            <option value="เงินเดือน">💼 เงินเดือน</option>
+            <option value="รายได้เสริม & ฟรีแลนซ์">💸 รายได้เสริม</option>
+            <option value="ลงทุน & ปันผล">📈 ลงทุน & ปันผล</option>
+            <option value="อื่นๆ">✨ อื่นๆ</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="editNote">หมายเหตุ</label>
+          <input type="text" id="editNote" placeholder="รายละเอียดเพิ่มเติม..." />
+        </div>
+        <button type="submit" class="submit-btn">บันทึกการแก้ไข</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Image Lightbox Modal -->
+  <div class="modal-backdrop hidden" id="imgModal">
+    <div class="glass-panel modal-content">
+      <button type="button" class="modal-close" id="closeModal">✕</button>
+      <img id="modalImg" src="" alt="Receipt Full View" />
+    </div>
+  </div>
+
+  <!-- Auth Modal (Login / Register) -->
+  <div class="modal-backdrop hidden" id="authModal" style="backdrop-filter: blur(16px); background: rgba(5, 8, 18, 0.88);">
+    <div class="glass-panel auth-modal-card" style="width: 100%; max-width: 420px; padding: 28px; box-sizing: border-box;">
+      <div class="auth-brand" style="text-align: center; margin-bottom: 6px;">
+        <div class="brand-icon" style="width: 54px; height: 54px; font-size: 26px; margin: 0 auto 12px; display: grid; place-items: center;">💎</div>
+        <h2>ระบบบัญชีการเงินส่วนบุคคล</h2>
+        <p class="subtitle" style="margin-top: 4px;">เข้าสู่ระบบหรือสมัครสมาชิกเพื่อเริ่มต้นใช้งาน</p>
+      </div>
+
+      <!-- Segmented Control for Login / Register -->
+      <div class="segmented-control" id="authTabToggle" style="margin: 18px 0;">
+        <button type="button" class="seg-btn active" data-auth="login">เข้าสู่ระบบ</button>
+        <button type="button" class="seg-btn" data-auth="register">สมัครสมาชิก</button>
+      </div>
+
+      <!-- Login Form -->
+      <form id="loginForm" class="tx-form">
+        <div class="form-group">
+          <label for="loginUsername">ชื่อผู้ใช้ (Username)</label>
+          <input type="text" id="loginUsername" placeholder="กรอกชื่อผู้ใช้..." required />
+        </div>
+        <div class="form-group">
+          <label for="loginPassword">รหัสผ่าน (Password)</label>
+          <input type="password" id="loginPassword" placeholder="กรอกรหัสผ่าน..." required />
+        </div>
+        <div id="loginError" class="auth-error hidden" style="color: var(--accent-red); font-size: 0.84rem; text-align: center; margin-top: 4px;"></div>
+        <button type="submit" class="submit-btn" style="margin-top: 6px;">เข้าสู่ระบบ</button>
+      </form>
+
+      <!-- Register Form -->
+      <form id="registerForm" class="tx-form hidden">
+        <div class="form-group">
+          <label for="regName">ชื่อแสดงผล (Display Name)</label>
+          <input type="text" id="regName" placeholder="เช่น Bom" required />
+        </div>
+        <div class="form-group">
+          <label for="regUsername">ชื่อผู้ใช้ (Username)</label>
+          <input type="text" id="regUsername" placeholder="ตั้งชื่อผู้ใช้..." required />
+        </div>
+        <div class="form-group">
+          <label for="regPassword">รหัสผ่าน (Password)</label>
+          <input type="password" id="regPassword" placeholder="ตั้งรหัสผ่าน..." required />
+        </div>
+        <div id="regError" class="auth-error hidden" style="color: var(--accent-red); font-size: 0.84rem; text-align: center; margin-top: 4px;"></div>
+        <button type="submit" class="submit-btn" style="margin-top: 6px; background: linear-gradient(135deg, rgba(16, 185, 129, 0.85), rgba(5, 150, 105, 0.85));">สมัครสมาชิก</button>
+      </form>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+{
+  "name": "personal-finance",
+  "version": "1.0.0",
+  "description": "Personal Finance Dashboard - Liquid Glass",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {}
+}
